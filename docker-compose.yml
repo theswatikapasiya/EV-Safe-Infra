@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: evsafeinfra_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evsafeinfra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evsafeinfra_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-evsafeinfra}
+    ports:
+      # Bound strictly to localhost for local developer tooling (not exposed publicly)
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - evsafeinfra_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-evsafeinfra} -d ${POSTGRES_DB:-evsafeinfra}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - evsafeinfra_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: evsafeinfra_redis
+    restart: unless-stopped
+    ports:
+      # Bound strictly to localhost for local developer tooling (not exposed publicly)
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - evsafeinfra_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: evsafeinfra_backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: EVSafeInfra
+      APP_VERSION: 0.1.0
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: ${DEBUG:-true}
+      API_V1_PREFIX: /api/v1
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-evsafeinfra}:${POSTGRES_PASSWORD:-evsafeinfra_dev_password}@postgres:5432/${POSTGRES_DB:-evsafeinfra}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-evsafeinfra-jwt-secret-change-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      SIMULATION_INTERVAL_SECONDS: ${SIMULATION_INTERVAL_SECONDS:-10}
+      SIMULATION_TIME_SCALE: ${SIMULATION_TIME_SCALE:-60}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - evsafeinfra_net
+
+volumes:
+  evsafeinfra_pgdata:
+    name: evsafeinfra_pgdata
+
+networks:
+  evsafeinfra_net:
+    name: evsafeinfra_net
+    driver: bridge
+

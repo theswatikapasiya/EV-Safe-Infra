@@ -1,0 +1,35 @@
+# Frontend dependencies & builds
+node_modules
+dist
+dist-ssr
+*.local
+
+# Python & backend environments
+.venv
+venv
+backend/.venv
+backend/venv
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+
+# Editor & OS files
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/*
+!.vscode/extensions.json
